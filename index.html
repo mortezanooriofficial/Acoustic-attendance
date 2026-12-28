@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حضور و غیاب صوتی هوشمند | ggwave + QR</title>
+  <meta name="description" content="دموی دانشجویی سیستم حضور و غیاب کلاسی ترکیبی با انتقال داده از طریق امواج صوتی (ggwave)، کد جلسه و QR Code." />
+  <link rel="stylesheet" href="style.css?v=2" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- هدر اصلی -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h2" />
+            <path d="M6 8v8" />
+            <path d="M10 4v16" />
+            <path d="M14 7v10" />
+            <path d="M18 9v6" />
+            <path d="M22 12h0" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">حضور و غیاب صوتی هوشمند</h1>
+          <p class="brand-subtitle">Data-Over-Sound (ggwave) • کد جلسه و QR</p>
+        </div>
+      </div>
+
+      <nav class="tab-switcher" role="tablist" aria-label="انتخاب پنل">
+        <button id="tab-professor" class="tab-btn active" type="button" role="tab" aria-selected="true" aria-controls="panel-professor">
+          پنل استاد (گیرنده)
+        </button>
+        <button id="tab-student" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-student">
+          پنل دانشجو (فرستنده)
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" title="تغییر تم تاریک و روشن" aria-label="تغییر تم تاریک و روشن">
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+          </svg>
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5" />
+            <line x1="12" y1="1" x2="12" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="23" />
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+            <line x1="1" y1="12" x2="3" y2="12" />
+            <line x1="21" y1="12" x2="23" y2="12" />
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- هشدار بارگذاری ggwave یا محیط اجرا -->
+    <div id="env-banner" class="banner banner-info hidden" role="status"></div>
+
+    <!-- ======================= پنل استاد ======================= -->
+    <main id="panel-professor" class="panel active" role="tabpanel" aria-labelledby="tab-professor">
+      <div class="professor-top-grid">
+        <!-- کارت گیرنده صوتی -->
+        <section class="card mic-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">میکروفون کلاس (گیرنده صوتی)</h2>
+              <p class="card-desc">سیگنال <code>شماره_دانشجویی:کد_جلسه</code> را از هوا رمزگشایی می‌کند.</p>
+            </div>
+            <span id="mic-status-badge" class="status-pill status-idle">خاموش</span>
+          </div>
+
+          <div class="mic-controls">
+            <button id="toggle-mic-btn" class="btn btn-primary btn-lg" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="22" />
+              </svg>
+              <span id="toggle-mic-label">روشن کردن میکروفون کلاس</span>
+            </button>
+
+            <div class="proto-switch" role="group" aria-label="حالت صوتی پیش‌فرض">
+              <button type="button" class="proto-btn active" data-prof-proto="audible">قابل شنیدن</button>
+              <button type="button" class="proto-btn" data-prof-proto="ultrasound">فراصوت</button>
+            </div>
+          </div>
+
+          <div class="visualizer-wrap">
+            <canvas id="spectrum-canvas" width="640" height="120" aria-label="نمودار زنده طیف صوتی میکروفون"></canvas>
+            <div class="visualizer-meta">
+              <span id="mic-level-text">سطح ورودی: خاموش</span>
+              <span id="proto-band-hint">محدوده فعال: قابل شنیدن (Audible Fast)</span>
+            </div>
+          </div>
+
+          <div id="last-signal-box" class="last-signal empty">
+            <span class="last-signal-label">آخرین پیام دریافت‌شده:</span>
+            <span id="last-signal-text">هنوز پیامی دریافت نشده است.</span>
+          </div>
+        </section>
+
+        <!-- کارت کد جلسه و QR -->
+        <section class="card session-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">کد جلسه و QR Code</h2>
+              <p class="card-desc">دانشجو با اسکن QR وارد پنل ارسال می‌شود.</p>
+            </div>
+            <button id="regen-code-btn" class="btn btn-secondary btn-sm" type="button" title="تولید کد ۳ رقمی جدید">
+              تولید کد جدید
+            </button>
+          </div>
+
+          <div class="session-body">
+            <div class="qr-frame" id="qr-container" aria-label="کد QR برای ورود به پنل دانشجو"></div>
+
+            <div class="session-info">
+              <span class="session-code-label">کد فعال جلسه</span>
+              <div id="session-code-display" class="session-code" dir="ltr">482</div>
+
+              <div class="session-actions">
+                <button id="copy-student-link-btn" class="btn btn-outline btn-sm" type="button">کپی لینک دانشجو</button>
+                <button id="open-student-tab-btn" class="btn btn-outline btn-sm" type="button">تست پنل دانشجو</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="qr-url-config">
+            <label for="qr-base-url" class="field-label-sm">
+              آدرس پایه لینک QR (برای تست در شبکه محلی می‌توانید IP لپ‌تاپ را وارد کنید)
+            </label>
+            <div class="url-input-row">
+              <input id="qr-base-url" type="url" dir="ltr" placeholder="http://192.168.1.10:8000/index.html" />
+              <button id="reset-qr-url-btn" class="btn btn-ghost btn-sm" type="button">پیش‌فرض</button>
+            </div>
+            <p id="qr-url-hint" class="field-hint"></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- نوار آمار حضور و غیاب -->
+      <section class="stats-grid" aria-label="آمار حضور و غیاب">
+        <div class="stat-card">
+          <span class="stat-label">کل دانشجویان</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-present">
+          <span class="stat-label">حاضر</span>
+          <strong id="stat-present" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-absent">
+          <span class="stat-label">غایب</span>
+          <strong id="stat-absent" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card stat-rate">
+          <div class="stat-rate-top">
+            <span class="stat-label">درصد حضور</span>
+            <strong id="stat-percent" class="stat-value">0%</strong>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div id="stat-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- جدول لیست دانشجویان -->
+      <section class="card roster-card">
+        <div class="roster-toolbar">
+          <div class="toolbar-right">
+            <h2 class="card-title">لیست حضور و غیاب کلاس</h2>
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="search-input" type="search" placeholder="جستجوی نام یا شماره دانشجویی..." />
+            </div>
+            <div class="filter-pills" role="group" aria-label="فیلتر وضعیت">
+              <button type="button" class="filter-pill active" data-filter="all">همه</button>
+              <button type="button" class="filter-pill" data-filter="present">حاضر</button>
+              <button type="button" class="filter-pill" data-filter="absent">غایب</button>
+            </div>
+          </div>
+
+          <div class="toolbar-actions">
+            <button id="add-student-btn" class="btn btn-primary btn-sm" type="button">+ افزودن دانشجو</button>
+            <button id="import-csv-btn" class="btn btn-secondary btn-sm" type="button">درون‌ریزی CSV</button>
+            <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden" />
+            <button id="export-csv-btn" class="btn btn-secondary btn-sm" type="button">خروجی اکسل (CSV)</button>
+            <button id="reset-attendance-btn" class="btn btn-danger-outline btn-sm" type="button">ریست حضور</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="roster-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>شماره دانشجویی</th>
+                <th>نام و نام خانوادگی</th>
+                <th>وضعیت (کلیک برای تغییر دستی)</th>
+                <th>زمان ثبت</th>
+                <th>روش ثبت</th>
+                <th>عملیات</th>
+              </tr>
+            </thead>
+            <tbody id="roster-tbody"></tbody>
+          </table>
+          <div id="empty-roster-state" class="empty-state hidden">
+            هیچ دانشجویی مطابق فیلتر فعلی پیدا نشد.
+          </div>
+        </div>
+      </section>
+
+      <!-- تنظیمات دمو و گزارش رویدادها -->
+      <div class="professor-bottom-grid">
+        <section class="card settings-card">
+          <h3 class="card-title-sm">تنظیمات جلسه و ضد تقلب</h3>
+          <div class="setting-row">
+            <div>
+              <strong>قفل دستگاه (هر گوشی فقط یک بار)</strong>
+              <p class="setting-desc">قفل هم سمت گوشی (localStorage و کوکی) و هم سمت لپ‌تاپ استاد (بررسی شناسه ۳ کاراکتری دستگاه در موج صوتی) اعمال می‌شود.</p>
+            </div>
+            <label class="switch">
+              <input id="setting-device-lock" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>الزام تطابق کد جلسه</strong>
+              <p class="setting-desc">اگر فعال باشد، پیام‌های بدون کد جلسه یا با کد اشتباه رد می‌شوند.</p>
+            </div>
+            <label class="switch">
+              <input id="setting-require-code" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-note">
+            نکته دمو: برای کارکرد میکروفون روی لپ‌تاپ استاد، صفحه را از طریق <code>http://localhost</code> (مثل Live Server یا سرور محلی پایتون) یا <code>https://</code> باز کنید.
+          </div>
+        </section>
+
+        <section class="card log-card">
+          <div class="card-header-compact">
+            <h3 class="card-title-sm">گزارش زنده دریافت و رویدادها</h3>
+            <button id="clear-log-btn" class="btn btn-ghost btn-sm" type="button">پاک کردن</button>
+          </div>
+          <ul id="event-log-list" class="event-log">
+            <li class="log-item log-info">سیستم آماده است.</li>
+          </ul>
+        </section>
+      </div>
+    </main>
+
+    <!-- ======================= پنل دانشجو ======================= -->
+    <main id="panel-student" class="panel" role="tabpanel" aria-labelledby="tab-student">
+      <div class="student-container">
+        <section class="card student-card">
+          <div class="student-head">
+            <span class="student-badge">پنل فرستنده صوتی دانشجو</span>
+            <h2>ثبت حضور با موج صوتی</h2>
+            <p>شماره دانشجویی و کد جلسه را وارد کنید و دکمه پخش صدا را بزنید تا لپ‌تاپ استاد شما را حاضر کند.</p>
+          </div>
+
+          <div id="student-lock-banner" class="banner banner-success hidden">
+            <div>
+              <strong>ثبت حضور با این گوشی انجام شده است!</strong>
+              <p id="student-lock-text"></p>
+            </div>
+            <button id="reset-device-lock-btn" class="btn btn-ghost btn-sm hidden" type="button">بازنشانی قفل (تست)</button>
+          </div>
+
+          <form id="student-form" class="student-form" novalidate>
+            <div class="form-group">
+              <label for="student-id-input" class="field-label">شماره دانشجویی</label>
+              <input
+                id="student-id-input"
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                dir="ltr"
+                placeholder="مثلاً 401101"
+                required
+              />
+              <div class="quick-pick-wrap">
+                <span class="quick-pick-label">انتخاب سریع نمونه (تست):</span>
+                <div id="quick-pick-chips" class="chip-list"></div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="student-code-input" class="field-label">کد جلسه ۳ رقمی</label>
+              <input
+                id="student-code-input"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                autocomplete="off"
+                dir="ltr"
+                placeholder="مثلاً 482"
+              />
+            </div>
+
+            <div class="form-group">
+              <span class="field-label">حالت پخش موج صوتی</span>
+              <div class="proto-switch full" role="group" aria-label="حالت پخش صوتی دانشجو">
+                <button type="button" class="proto-btn active" data-stu-proto="audible">
+                  قابل شنیدن (توصیه‌شده)
+                </button>
+                <button type="button" class="proto-btn" data-stu-proto="ultrasound">
+                  فراصوت (بی‌صدا)
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="slider-label-row">
+                <label for="tx-volume" class="field-label">شدت خروجی صدا</label>
+                <span id="tx-volume-label" class="volume-val" dir="ltr">80%</span>
+              </div>
+              <input id="tx-volume" type="range" min="15" max="100" value="80" />
+            </div>
+
+            <button id="transmit-btn" class="btn btn-primary btn-tx" type="submit">
+              <span class="tx-wave" aria-hidden="true"></span>
+              <span id="transmit-btn-label">پخش موج صوتی و ثبت حضور</span>
+            </button>
+          </form>
+
+          <div id="student-status-box" class="student-status hidden" role="status"></div>
+
+          <div class="student-tips">
+            <strong>راهنمای سریع:</strong>
+            <ul>
+              <li>صدای گوشی را روی ۷۰٪ تا ۱۰۰٪ بگذارید و حالت سایلنت/مزاحم نشوید را بررسی کنید.</li>
+              <li>در حالت <strong>فراصوت</strong>، اگر فاصله زیاد است از حالت <strong>قابل شنیدن</strong> استفاده کنید.</li>
+              <li>اگر صدایتان دریافت نشد، شماره دانشجویی و کد جلسه را برای ثبت دستی به استاد اعلام کنید.</li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <span>پیاده‌سازی ساده و دانشجویی با <strong>ggwave</strong> (WebAssembly) و HTML/CSS/JS خالص • کاملاً آفلاین</span>
+    </footer>
+  </div>
+
+  <!-- مودال افزودن / ویرایش دانشجو -->
+  <div id="student-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="student-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="student-modal-title">افزودن دانشجو</h3>
+        <button id="close-student-modal" class="icon-btn" type="button" aria-label="بستن">×</button>
+      </div>
+      <form id="roster-student-form" class="modal-form">
+        <input id="edit-original-id" type="hidden" />
+        <div class="form-group">
+          <label for="modal-student-id" class="field-label">شماره دانشجویی</label>
+          <input id="modal-student-id" type="text" inputmode="numeric" dir="ltr" required placeholder="مثلاً 401115" />
+        </div>
+        <div class="form-group">
+          <label for="modal-student-name" class="field-label">نام و نام خانوادگی</label>
+          <input id="modal-student-name" type="text" required placeholder="مثلاً علی رضایی" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="cancel-student-modal" class="btn btn-secondary">انصراف</button>
+          <button type="submit" class="btn btn-primary">ذخیره دانشجو</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- مودال تایید عملیات -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card modal-sm">
+      <h3 id="confirm-modal-title">تأیید عملیات</h3>
+      <p id="confirm-modal-message" class="modal-message"></p>
+      <div class="modal-actions">
+        <button id="confirm-cancel-btn" type="button" class="btn btn-secondary">انصراف</button>
+        <button id="confirm-ok-btn" type="button" class="btn btn-danger">تأیید</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- اعلان شناور (Toast) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- کتابخانه‌های محلی آفلاین -->
+  <script src="lib/ggwave.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
